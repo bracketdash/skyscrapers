@@ -1,0 +1,11 @@
+{
+  "name": "skyscrapers",
+  "private": true,
+  "description": "Type in the clues around a 5 × 5 Skyscrapers puzzle and see the city of heights that fits them.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "playset": "^1.1.0"
+  }
+}
