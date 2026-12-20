@@ -106,11 +106,6 @@
   text-align: center;
 }
 
-/* Side by side, the legend opens its pane, so it starts at the top (Playset's own rule for that sits in its layer, below this file). */
-@media (min-width: 960px) {
-  .ps-panes > .ps-pane > .legend:first-child { margin-top: 0; }
-}
-
 /* What the bar means, when it needs saying. */
 .note {
   margin: var(--ps-space-2) 0 0;
