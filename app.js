@@ -164,27 +164,87 @@ function solve(clues) {
   return solveAll(clues, 1)[0] || null;
 }
 
+/** Every way to order 1 to 5: what a row or column can be. */
+const LINES = (function orders(left) {
+  return left.length ? left.flatMap((v) => orders(left.filter((x) => x !== v)).map((rest) => [v, ...rest])) : [[]];
+})([1, 2, 3, 4, 5]);
+
+/**
+ * The next building to show someone solving a step at a time: { i, v, why }, or
+ * null if the city is full. `known` has the 25 heights shown so far (0 for the
+ * rest) and `answer` all of them. Each row and column keeps the orders that fit
+ * its clues and what its squares can be, and the first square that leaves with
+ * one height, or the only place for one in a line, is next; `why` says so. If
+ * there's none, it's the square with the fewest heights left, and `why` is empty.
+ */
+function nextBuilding(clues, known, answer) {
+  const can = known.map((v) => (v ? [v] : [1, 2, 3, 4, 5]));
+  const lines = [];
+  for (let k = 0; k < 5; k++) {
+    lines.push({ at: [0, 1, 2, 3, 4].map((j) => k * 5 + j), from: clues[5 + k], to: clues[10 + k], name: `row ${k + 1}` });
+    lines.push({ at: [0, 1, 2, 3, 4].map((j) => j * 5 + k), from: clues[k], to: clues[15 + k], name: `column ${k + 1}` });
+  }
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const { at, from, to, name } of lines) {
+      const fits = LINES.filter((order) =>
+        order.every((v, j) => can[at[j]].includes(v)) &&
+        (isMissingClue(from) || countVisible(order) === from) &&
+        (isMissingClue(to) || countVisible([...order].reverse()) === to));
+      at.forEach((i, j) => {
+        const left = can[i].filter((v) => fits.some((order) => order[j] === v));
+        if (left.length < can[i].length) {
+          can[i] = left;
+          changed = true;
+        }
+      });
+      const only = at.find((i) => !known[i] && can[i].length === 1);
+      if (only !== undefined) return { i: only, v: can[only][0], why: `Nothing else fits in ${name}.` };
+    }
+  }
+  let best = -1;
+  can.forEach((c, i) => {
+    if (!known[i] && (best < 0 || c.length < can[best].length)) best = i;
+  });
+  return best < 0 ? null : { i: best, v: answer[best], why: "" };
+}
+
 /* ---------- the page: the clues are saved, with an undo history ---------- */
 
 const STORAGE_KEY = "skyscrapers";
 const HISTORY_LIMIT = 200;
 const undoButton = document.querySelector("#undo");
+const slowly = document.querySelector("#slowly");
+const stepButton = document.querySelector("#step");
 
 /** Saved clues, or none: top (left to right), left (top to bottom), right, bottom, with 0 for no clue. */
 function normalize(s) {
   const ok = s && Array.isArray(s.clues) && s.clues.length === 20 &&
     s.clues.every((v) => Number.isInteger(v) && v >= 0 && v <= 5);
-  return { clues: ok ? s.clues.slice() : new Array(20).fill(0) };
+  // The buildings shown a step at a time so far, 0 for the rest.
+  const shown = ok && Array.isArray(s.shown) && s.shown.length === 25 && s.shown.every((v) => Number.isInteger(v) && v >= 0 && v <= 5);
+  return { clues: ok ? s.clues.slice() : new Array(20).fill(0), shown: shown ? s.shown.slice() : new Array(25).fill(0) };
 }
 
 let state = normalize(null);
 let history = Playset.store.history(HISTORY_LIMIT);
 
-function clearCity() {
-  buildings.forEach((building) => {
-    building.innerHTML = "";
-    delete building.dataset.height;
+let oneByOne = false; // show the answer a building at a time?
+let answer = null;    // the heights found for the clues
+let several = false;  // whether they're one of several answers
+
+/** Put heights on the city, 0 for a blank, pointing out the one at `latest`. */
+function drawCity(heights, latest = -1) {
+  buildings.forEach((building, i) => {
+    building.innerHTML = heights[i] || "";
+    if (heights[i]) building.dataset.height = heights[i];
+    else delete building.dataset.height;
+    building.className = i === latest ? "is-new" : "";
   });
+}
+
+function clearCity() {
+  drawCity([]);
 }
 
 let pending = 0; // so an answer for clues since changed is never shown
@@ -194,7 +254,7 @@ function show(how, words) {
   statusBar.className = "ps-status-bar" + (how ? " " + how : "");
   note.hidden = !words;
   note.textContent = words || "";
-  said.textContent = how === "is-done" ? `Solved. ${words || ""}`.trim() : how === "is-error" ? words : "";
+  said.textContent = how === "is-done" ? `Solved. ${words || ""}`.trim() : words || "";
 }
 
 /** Put the clues in their boxes. */
@@ -204,6 +264,35 @@ function draw() {
   });
 }
 
+function save() {
+  Playset.store.write(STORAGE_KEY, { state, oneByOne, history: history.list }, { shrink: () => history.halve() }); // private mode: carry on
+}
+
+/** Show the answer found: all of it, or the buildings shown so far. */
+function present() {
+  slowly.checked = oneByOne;
+  stepButton.hidden = !oneByOne;
+  const whole = !!answer && state.shown.every(Boolean);
+  stepButton.disabled = !answer || whole;
+  if (!answer) return;
+  drawCity(oneByOne ? state.shown : answer);
+  const more = several ? "This puzzle has more than one answer. Here's one." : "";
+  if (!oneByOne || whole) show("is-done", more);
+  else show("", state.shown.some(Boolean) ? "" : several ? "There's more than one answer. This will show one of them." : "There's an answer, ready to show.");
+}
+
+/** Show the next building, and say how it's known. */
+function takeStep() {
+  const next = answer && nextBuilding(state.clues, state.shown, answer);
+  if (!next) return;
+  state.shown[next.i] = next.v;
+  present();
+  drawCity(state.shown, next.i);
+  show(stepButton.disabled ? "is-done" : "",
+    `Row ${Math.floor(next.i / 5) + 1}, column ${(next.i % 5) + 1} is ${next.v}. ${next.why || "This one is harder to see."}`);
+  save();
+}
+
 /** After each change: the buttons and the save, then solve from the clues and show the answer, or that there's none. */
 function update(delay = 50) {
   const mine = ++pending;
@@ -211,7 +300,9 @@ function update(delay = 50) {
   const blank = clues.every((clue) => !clue);
   clearButton.disabled = blank;
   undoButton.disabled = !history.canUndo();
-  Playset.store.write(STORAGE_KEY, { state, history: history.list }, { shrink: () => history.halve() }); // private mode: carry on
+  save();
+  answer = null;
+  present();
   if (blank) {
     show("");
     clearCity();
@@ -222,11 +313,9 @@ function update(delay = 50) {
     if (mine !== pending) return;
     const found = solveAll(clues.map((clue) => clue || false), 2);
     if (found.length) {
-      buildings.forEach((building, index) => {
-        building.innerHTML = found[0][index];
-        building.dataset.height = found[0][index];
-      });
-      show("is-done", found.length > 1 ? "This puzzle has more than one answer. Here's one." : "");
+      answer = found[0];
+      several = found.length > 1;
+      present();
     } else {
       clearCity();
       show("is-error", "No answer fits these clues.");
@@ -267,6 +356,14 @@ function fillRandom() {
   draw();
 }
 
+stepButton.addEventListener("click", takeStep);
+slowly.addEventListener("change", () => {
+  oneByOne = slowly.checked;
+  state.shown.fill(0);
+  present();
+  save();
+});
+
 // "input" covers typing on any keyboard, pasting and autofill alike.
 inputs.forEach((input) => {
   input.addEventListener("input", handleInput);
@@ -274,7 +371,7 @@ inputs.forEach((input) => {
 document.querySelector("#random").addEventListener("click", fillRandom);
 undoButton.addEventListener("click", () => {
   if (!history.canUndo()) return;
-  state = normalize(history.undo());
+  state = normalize({ ...history.undo(), shown: null });
   draw();
   update();
 });
@@ -287,6 +384,7 @@ clearButton.addEventListener("click", () => {
 const saved = Playset.store.read(STORAGE_KEY);
 if (saved && typeof saved === "object") {
   state = normalize(saved.state);
+  oneByOne = saved.oneByOne === true;
   history = Playset.store.history(HISTORY_LIMIT, saved.history, normalize);
 }
 draw();

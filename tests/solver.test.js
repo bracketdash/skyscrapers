@@ -13,7 +13,7 @@ const sandbox = {
 };
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8"), sandbox);
-const { solve, solveAll, countVisible, validateSolution } = sandbox;
+const { solve, solveAll, nextBuilding, countVisible, validateSolution } = sandbox;
 
 const { check, done } = require("./check.js").suite();
 
@@ -137,5 +137,34 @@ check("plenty of random puzzles", READY.length >= 10, READY.length);
   check("and quickly, even when it has to look everywhere", slowest < 1000, slowest);
 })();
 check("random puzzles are distinct", new Set(READY.map(String)).size === READY.length);
+
+// A building at a time: every puzzle can be shown whole that way. With clues taken out there are
+// several answers, and a step that says why must be right in every one that fits what's shown.
+{
+  const rng = require("playset/utils").random.seeded(5);
+  let steps = 0, reasoned = 0, several = 0, ok = true;
+  const walk = (clues, all) => {
+    const goal = [...all[0]];
+    const known = new Array(25).fill(0);
+    for (let s; ok && (s = nextBuilding(clues, known, goal)); ) {
+      steps++;
+      if (s.why) reasoned++;
+      const fits = all.filter((a) => known.every((v, i) => !v || a[i] === v));
+      if (known[s.i] || goal[s.i] !== s.v || (s.why && !fits.every((a) => a[s.i] === s.v))) ok = false;
+      known[s.i] = s.v;
+    }
+    if (known.join() !== goal.join()) ok = false;
+  };
+  READY.forEach((p) => walk(p.map((v) => v || 0), solveAll(p.map((v) => v || 0), 1)));
+  check(`every puzzle a step at a time: ${steps} steps, ${reasoned} with a reason`, ok && reasoned / steps > 0.8, `${reasoned} of ${steps}`);
+  for (let t = 0; t < 24; t++) {
+    const clues = READY[t % READY.length].map((v) => (rng() < 0.08 ? 0 : v || 0));
+    const all = solveAll(clues, 40);
+    if (all.length < 2 || all.length >= 40) continue;
+    several++;
+    walk(clues, all);
+  }
+  check(`and ${several} with several answers: no step claims too much`, ok && several >= 10, several);
+}
 
 done();

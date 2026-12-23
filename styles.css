@@ -96,6 +96,11 @@
 .city div[data-height="4"] { --h: 4; color: var(--ps-accent-text); }
 .city div[data-height="5"] { --h: 5; color: var(--ps-accent-text); }
 
+/* What the last step showed. */
+.city div.is-new {
+  box-shadow: 0 0 0 3px var(--ps-success);
+}
+
 /* The status bar (.ps-status-bar) is shared; here it sits a little lower. */
 .ps-status-bar {
   margin-top: var(--ps-space-4);
@@ -110,4 +115,13 @@
 .note {
   margin: var(--ps-space-2) 0 0;
   text-align: center;
+}
+
+/* Two lines tall even for one, so the buttons below stay put from step to step. */
+.note:not([hidden]) {
+  min-height: 2lh;
+}
+
+#step {
+  margin-bottom: var(--ps-space-3);
 }
