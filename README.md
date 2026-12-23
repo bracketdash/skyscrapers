@@ -8,7 +8,7 @@ Skyscrapers is a 5 × 5 Latin square seen from outside: every row and column hol
 4. To solve it yourself with a little help, turn on *Show the answer one building at a time*. The city stays empty, and each tap of *Show one building* adds one that can be worked out from what's there, and says how.
 5. Or fill in a random puzzle, one with exactly one answer.
 
-Undo takes back the last change, Clear empties every clue box, and the clues are saved in your browser, so a reload brings back the same city.
+Undo takes back the last thing you did (a clue, one more building shown, or the switch), Clear empties every clue box, and the clues are saved in your browser, so a reload brings back the same city.
 
 ## How it works
 

@@ -217,19 +217,21 @@ const undoButton = document.querySelector("#undo");
 const slowly = document.querySelector("#slowly");
 const stepButton = document.querySelector("#step");
 
-/** Saved clues, or none: top (left to right), left (top to bottom), right, bottom, with 0 for no clue. */
+/**
+ * Saved clues, or none: top (left to right), left (top to bottom), right, bottom, with 0 for no clue.
+ * `oneByOne` says whether the answer is shown a building at a time.
+ */
 function normalize(s) {
   const ok = s && Array.isArray(s.clues) && s.clues.length === 20 &&
     s.clues.every((v) => Number.isInteger(v) && v >= 0 && v <= 5);
   // The buildings shown a step at a time so far, 0 for the rest.
   const shown = ok && Array.isArray(s.shown) && s.shown.length === 25 && s.shown.every((v) => Number.isInteger(v) && v >= 0 && v <= 5);
-  return { clues: ok ? s.clues.slice() : new Array(20).fill(0), shown: shown ? s.shown.slice() : new Array(25).fill(0) };
+  return { clues: ok ? s.clues.slice() : new Array(20).fill(0), shown: shown ? s.shown.slice() : new Array(25).fill(0), oneByOne: !!s && s.oneByOne === true };
 }
 
 let state = normalize(null);
 let history = Playset.store.history(HISTORY_LIMIT);
 
-let oneByOne = false; // show the answer a building at a time?
 let answer = null;    // the heights found for the clues
 let several = false;  // whether they're one of several answers
 
@@ -265,11 +267,13 @@ function draw() {
 }
 
 function save() {
-  Playset.store.write(STORAGE_KEY, { state, oneByOne, history: history.list }, { shrink: () => history.halve() }); // private mode: carry on
+  undoButton.disabled = !history.canUndo();
+  Playset.store.write(STORAGE_KEY, { state, history: history.list }, { shrink: () => history.halve() }); // private mode: carry on
 }
 
 /** Show the answer found: all of it, or the buildings shown so far. */
 function present() {
+  const { oneByOne } = state;
   slowly.checked = oneByOne;
   stepButton.hidden = !oneByOne;
   const whole = !!answer && state.shown.every(Boolean);
@@ -285,6 +289,7 @@ function present() {
 function takeStep() {
   const next = answer && nextBuilding(state.clues, state.shown, answer);
   if (!next) return;
+  history.push(normalize(state));
   state.shown[next.i] = next.v;
   present();
   drawCity(state.shown, next.i);
@@ -299,7 +304,6 @@ function update(delay = 50) {
   const { clues } = state;
   const blank = clues.every((clue) => !clue);
   clearButton.disabled = blank;
-  undoButton.disabled = !history.canUndo();
   save();
   answer = null;
   present();
@@ -327,7 +331,7 @@ function update(delay = 50) {
 function change(clues, delay) {
   if (clues.every((clue, i) => clue === state.clues[i])) return false;
   history.push(state);
-  state = normalize({ clues });
+  state = normalize({ clues, oneByOne: state.oneByOne });
   update(delay);
   return true;
 }
@@ -358,8 +362,8 @@ function fillRandom() {
 
 stepButton.addEventListener("click", takeStep);
 slowly.addEventListener("change", () => {
-  oneByOne = slowly.checked;
-  state.shown.fill(0);
+  history.push(state);
+  state = normalize({ clues: state.clues, oneByOne: slowly.checked });
   present();
   save();
 });
@@ -371,9 +375,13 @@ inputs.forEach((input) => {
 document.querySelector("#random").addEventListener("click", fillRandom);
 undoButton.addEventListener("click", () => {
   if (!history.canUndo()) return;
-  state = normalize({ ...history.undo(), shown: null });
+  const was = state;
+  state = normalize(history.undo());
   draw();
-  update();
+  if (answer && state.clues.every((clue, i) => clue === was.clues[i])) { // a building or the switch: the answer is the same
+    present();
+    save();
+  } else update();
 });
 clearButton.addEventListener("click", () => {
   change(new Array(20).fill(0));
@@ -383,8 +391,8 @@ clearButton.addEventListener("click", () => {
 
 const saved = Playset.store.read(STORAGE_KEY);
 if (saved && typeof saved === "object") {
-  state = normalize(saved.state);
-  oneByOne = saved.oneByOne === true;
+  // Older saves kept the switch beside the clues.
+  state = normalize({ oneByOne: saved.oneByOne, ...saved.state });
   history = Playset.store.history(HISTORY_LIMIT, saved.history, normalize);
 }
 draw();
