@@ -122,6 +122,13 @@
   min-height: 2lh;
 }
 
-#step {
+/* One building at a time, and Auto, side by side. */
+.go {
+  display: flex;
+  gap: var(--ps-space-2);
   margin-bottom: var(--ps-space-3);
+}
+
+.go > button {
+  flex: 1;
 }

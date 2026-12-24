@@ -5,11 +5,11 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
-const fake = () => ({ focus() {}, addEventListener() {}, value: "", dataset: {} });
+const fake = () => ({ focus() {}, addEventListener() {}, value: "", dataset: {}, style: {} });
 const sandbox = {
   document: { querySelectorAll: () => [fake()], querySelector: () => fake() },
   setTimeout,
-  Playset: require("playset/utils"),
+  Playset: { ...require("playset/utils"), autoplay: () => ({ stop() {} }) },
 };
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8"), sandbox);

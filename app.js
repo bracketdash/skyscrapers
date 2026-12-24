@@ -232,6 +232,8 @@ function normalize(s) {
 let state = normalize(null);
 let history = Playset.store.history(HISTORY_LIMIT);
 
+let again = false;    // Auto goes on to another puzzle
+let noteHeight = 0;   // the most the words have needed while Auto works
 let answer = null;    // the heights found for the clues
 let several = false;  // whether they're one of several answers
 
@@ -254,9 +256,12 @@ let pending = 0; // so an answer for clues since changed is never shown
 /** The bar: "" (waiting), "is-busy", "is-done" or "is-error", and any words to go with it. */
 function show(how, words) {
   statusBar.className = "ps-status-bar" + (how ? " " + how : "");
-  note.hidden = !words;
+  note.hidden = !words && !auto.on; // (it keeps its place while Auto works, so the buttons below stay put)
   note.textContent = words || "";
-  said.textContent = how === "is-done" ? `Solved. ${words || ""}`.trim() : words || "";
+  note.style.minHeight = "";
+  if (auto.on) note.style.minHeight = `${(noteHeight = Math.max(noteHeight, note.offsetHeight))}px`;
+  else noteHeight = 0;
+  said.textContent = auto.on && !how ? "" : how === "is-done" ? `Solved. ${words || ""}`.trim() : words || "";
 }
 
 /** Put the clues in their boxes. */
@@ -268,7 +273,7 @@ function draw() {
 
 function save() {
   undoButton.disabled = !history.canUndo();
-  Playset.store.write(STORAGE_KEY, { state, history: history.list }, { shrink: () => history.halve() }); // private mode: carry on
+  Playset.store.write(STORAGE_KEY, { state, again, history: history.list }, { shrink: () => history.halve() }); // private mode: carry on
 }
 
 /** Show the answer found: all of it, or the buildings shown so far. */
@@ -338,6 +343,7 @@ function change(clues, delay) {
 
 /** Keep only the last digit typed, and only 1 to 5. */
 function handleInput({ target }) {
+  auto.stop();
   let value = target.value.replace(/[^1-5]/g, "");
   value = parseInt(value[value.length - 1], 10);
   if (isNaN(value)) {
@@ -360,21 +366,52 @@ function fillRandom() {
   draw();
 }
 
-stepButton.addEventListener("click", takeStep);
-slowly.addEventListener("change", () => {
+/** Show the answer a building at a time from here on, or all at once. */
+function setOneByOne(on) {
   history.push(state);
-  state = normalize({ clues: state.clues, oneByOne: slowly.checked });
+  state = normalize({ clues: state.clues, oneByOne: on });
   present();
   save();
+}
+
+/* ---------- playing by itself ---------- */
+
+const auto = Playset.autoplay(document.querySelector("#auto"), {
+  rate: () => window.AnimationSpeed?.rate() ?? 1,
+  step() {
+    if (statusBar.classList.contains("is-busy")) return 60;
+    if (!answer || state.shown.every(Boolean)) return undefined;
+    takeStep();
+    return state.shown.every(Boolean) ? undefined : 480;
+  },
+  again: () => again && !!answer && state.shown.every(Boolean),
+  restart: fillRandom,
+  pause: 3000,
+  onChange(on) {
+    // It needs the city empty to build it. With no clues, or with it built already, it starts on a new puzzle.
+    if (on && !state.oneByOne) setOneByOne(true);
+    if (on && (state.clues.every((clue) => !clue) || state.shown.every(Boolean))) fillRandom();
+  },
 });
+
+stepButton.addEventListener("click", () => { auto.stop(); takeStep(); });
+slowly.addEventListener("change", () => { auto.stop(); setOneByOne(slowly.checked); });
+const againSwitch = document.querySelector("#again");
+againSwitch.addEventListener("change", () => { again = againSwitch.checked; save(); });
 
 // "input" covers typing on any keyboard, pasting and autofill alike.
 inputs.forEach((input) => {
   input.addEventListener("input", handleInput);
 });
-document.querySelector("#random").addEventListener("click", fillRandom);
+document.querySelector("#random").addEventListener("click", () => {
+  const on = auto.on;
+  auto.stop();
+  fillRandom();
+  if (on) auto.start();
+});
 undoButton.addEventListener("click", () => {
   if (!history.canUndo()) return;
+  auto.stop();
   const was = state;
   state = normalize(history.undo());
   draw();
@@ -384,6 +421,7 @@ undoButton.addEventListener("click", () => {
   } else update();
 });
 clearButton.addEventListener("click", () => {
+  auto.stop();
   change(new Array(20).fill(0));
   draw();
   inputs[0].focus();
@@ -394,6 +432,7 @@ if (saved && typeof saved === "object") {
   // Older saves kept the switch beside the clues.
   state = normalize({ oneByOne: saved.oneByOne, ...saved.state });
   history = Playset.store.history(HISTORY_LIMIT, saved.history, normalize);
+  again = againSwitch.checked = saved.again === true;
 }
 draw();
 update();
