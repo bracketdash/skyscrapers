@@ -1,19 +1,7 @@
-// Skyscrapers Solver checks. Run with: npm test, or node tests/solver.test.js
+// Skyscrapers checks. Run with: npm test, or node tests/solver.test.js
 // Clues are numbered top (0-4, left to right), left (5-9, top to bottom),
 // right (10-14, top to bottom), bottom (15-19, left to right); 0 means no clue.
-const fs = require("fs");
-const path = require("path");
-const vm = require("vm");
-
-const fake = () => ({ focus() {}, addEventListener() {}, value: "", dataset: {}, style: {} });
-const sandbox = {
-  document: { querySelectorAll: () => [fake()], querySelector: () => fake() },
-  setTimeout,
-  Playset: { ...require("playset/utils"), autoplay: () => ({ stop() {} }) },
-};
-vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8"), sandbox);
-const { solve, solveAll, nextBuilding, countVisible, validateSolution } = sandbox;
+const { countVisible, validateSolution, solve, solveAll, nextBuilding } = require("../solver.js");
 
 const { check, done } = require("./check.js").suite();
 

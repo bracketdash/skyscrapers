@@ -1,7 +1,7 @@
 {
   "name": "skyscrapers",
   "private": true,
-  "description": "Type in the clues around a 5 × 5 Skyscrapers puzzle and see the city of heights that fits them.",
+  "description": "Play Skyscrapers on a 5 × 5 city with or without hints, or put in a puzzle's clues to see its answer.",
   "scripts": {
     "test": "node --test",
     "stamp": "node tools/stamp.js"

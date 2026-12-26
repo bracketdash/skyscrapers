@@ -1,4 +1,4 @@
-/* Skyscrapers Solver: only what's particular to this app.
+/* Skyscrapers: only what's particular to this app.
    The frame and colors come from Playset (playset.css). */
 
 /* The city in the middle, a clue on every side of it.
@@ -76,7 +76,7 @@
   padding: 8px;
 }
 
-.city div {
+.city .sq {
   --h: 0;
   align-items: center;
   background: color-mix(in srgb, var(--ps-accent) calc(var(--h) * 16%), var(--ps-surface));
@@ -90,25 +90,20 @@
   justify-content: center;
 }
 
-.city div[data-height="1"] { --h: 1; }
-.city div[data-height="2"] { --h: 2; }
-.city div[data-height="3"] { --h: 3; }
-.city div[data-height="4"] { --h: 4; color: var(--ps-accent-text); }
-.city div[data-height="5"] { --h: 5; color: var(--ps-accent-text); }
+.city .sq[data-height="1"] { --h: 1; }
+.city .sq[data-height="2"] { --h: 2; }
+.city .sq[data-height="3"] { --h: 3; }
+.city .sq[data-height="4"] { --h: 4; color: var(--ps-accent-text); }
+.city .sq[data-height="5"] { --h: 5; color: var(--ps-accent-text); }
 
 /* What the last step showed. */
-.city div.is-new {
+.city .sq.is-new {
   box-shadow: 0 0 0 3px var(--ps-success);
 }
 
 /* The status bar (.ps-status-bar) is shared; here it sits a little lower. */
 .ps-status-bar {
   margin-top: var(--ps-space-4);
-}
-
-.legend {
-  margin-top: var(--ps-space-3);
-  text-align: center;
 }
 
 /* What the bar means, when it needs saying. */
@@ -122,13 +117,62 @@
   min-height: 2lh;
 }
 
-/* One building at a time, and Auto, side by side. */
+/* ---------- playing ---------- */
+
+/* Yours in ink, the solver's ringed in the accent until the next step. */
+.board input:read-only { background: transparent; border-color: transparent; cursor: default; }
+.board input.is-error { background: var(--ps-danger-soft); color: var(--ps-danger); }
+.city .sq.is-selected { outline: 3px solid var(--ps-accent); outline-offset: 0; z-index: 1; }
+.city .sq.is-error { background: var(--ps-danger-soft); color: var(--ps-danger); }
+.city .sq:disabled { opacity: 0.6; }
+
+/* Small notes of what a square could be. */
+.notes {
+  align-content: center;
+  color: var(--ps-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 10px;
+  font-weight: var(--ps-weight-medium);
+  gap: 0 3px;
+  justify-content: center;
+  line-height: 1.15;
+  padding: 1px;
+}
+
+.notes i { font-style: normal; }
+#notes[aria-pressed="true"] { background: var(--ps-accent-soft); border-color: var(--ps-accent); color: var(--ps-accent); }
+
+/* The second pane: what a tap does, the pad, the moves, then the hints. */
+.panel-hint { margin: var(--ps-space-3) 0; text-align: center; }
+.pad { margin: 0 auto var(--ps-space-3); }
+.pad .ps-key svg { display: block; margin: 0 auto; }
+.moves { flex-wrap: nowrap; gap: 6px; margin: 0 0 var(--ps-space-3); }
+.moves > button { padding-inline: 10px; white-space: nowrap; }
+
 .go {
   display: flex;
   gap: var(--ps-space-2);
-  margin-bottom: var(--ps-space-3);
+  margin-bottom: var(--ps-space-4);
 }
 
 .go > button {
-  flex: 1;
+  flex: 1 1 auto;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
+.sizes { margin-top: var(--ps-space-3); }
+.ps-pane .ps-options { margin-top: var(--ps-space-3); }
+
+/* These set a display of their own, which would beat the hidden attribute. */
+[data-for][hidden], .go > button[hidden], .sums[hidden] { display: none; }
+
+@media (min-width: 960px) {
+  .panel-hint { margin-top: 0; }
+}
+
+@media (max-width: 350px) {
+  .go { gap: 6px; }
+  .go > button { font-size: var(--ps-text-sm); padding-inline: 6px; }
 }
